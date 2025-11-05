@@ -26,7 +26,11 @@ export class VideoConferenceApp {
         this.localVideoElement = localVideoElement;
         this.peerManager = new PeerConnectionManager();
         this.wsManager = new WebSocketManager(config.WEBSOCKET_URL);
-        this.rtcManager = new WebRTCManager(this.peerManager, UIManager, this.wsManager);
+        this.rtcManager = new WebRTCManager(this.peerManager, UIManager, this.wsManager, this);
+		this.isSelfMuted = false;
+		this.areOthersMuted = false;
+		this.remoteAudioTracks = new Map(); // Map of userId -> MediaStreamTrack[] (audio)
+		this.remoteMuteStates = new Map(); // Map of userId -> boolean
     }
 
     /**
@@ -116,4 +120,105 @@ export class VideoConferenceApp {
             this.rtcManager.handleIceCandidate(message.fromUserId, message.candidate);
         });
     }
+
+    /**
+     * Mute/unmute el micrófono local
+     * @param {boolean} mute - true para mutear, false para desmutear
+     */
+    toggleSelfMute(mute) {
+        const localStream = this.peerManager.localStream;
+        if (!localStream) return;
+
+        const audioTracks = localStream.getAudioTracks();
+        audioTracks.forEach(track => {
+            track.enabled = !mute;
+        });
+
+        this.isSelfMuted = mute;
+        UIManager.updateMuteIndicator('local', mute);
+        
+        // Actualizar UI del botón
+        const muteBtn = document.getElementById('muteSelfBtn');
+        if (muteBtn) {
+            muteBtn.classList.toggle('active', mute);
+            const label = muteBtn.querySelector('.btn-label');
+            if (label) {
+                label.textContent = mute ? 'Unmute' : 'Mute';
+            }
+        }
+    }
+
+    /**
+     * Mute/unmute todos los usuarios remotos
+     * @param {boolean} mute - true para mutear, false para desmutear
+     */
+    toggleOthersMute(mute) {
+        this.areOthersMuted = mute;
+        
+        // Mute/unmute todos los tracks de audio remotos
+		this.remoteAudioTracks.forEach((tracks, userId) => {
+			if (Array.isArray(tracks)) {
+				tracks.forEach(t => { if (t) t.enabled = !mute; });
+				UIManager.updateMuteIndicator(userId, mute);
+			}
+		});
+
+        // Actualizar UI del botón
+        const muteOthersBtn = document.getElementById('muteOthersBtn');
+        if (muteOthersBtn) {
+            muteOthersBtn.classList.toggle('active', mute);
+            const label = muteOthersBtn.querySelector('.btn-label');
+            if (label) {
+                label.textContent = mute ? 'Unmute Others' : 'Mute Others';
+            }
+        }
+    }
+
+    /**
+	 * Mute/unmute un usuario remoto específico
+	 * @param {string} userId
+	 * @param {boolean} mute
+	 */
+	toggleRemoteMute(userId, mute) {
+		this.remoteMuteStates.set(userId, !!mute);
+		const tracks = this.remoteAudioTracks.get(userId) || [];
+		tracks.forEach(track => { if (track) track.enabled = !mute; });
+		UIManager.updateMuteIndicator(userId, mute);
+		if (UIManager.updateRemoteMuteButton) {
+			UIManager.updateRemoteMuteButton(userId, mute);
+		}
+	}
+
+	/**
+     * Registra un track de audio remoto para control posterior
+     * @param {string} userId - El ID del usuario remoto
+     * @param {MediaStreamTrack} track - El track de audio
+     */
+	registerRemoteAudioTrack(userId, track) {
+		if (track.kind !== 'audio') return;
+		if (!this.remoteAudioTracks.has(userId)) {
+			this.remoteAudioTracks.set(userId, []);
+		}
+		const list = this.remoteAudioTracks.get(userId);
+		// Evitar duplicados por id
+		if (!list.find(t => t.id === track.id)) {
+			list.push(track);
+		}
+		// Aplicar estado de mute global o por-usuario si existe
+		const shouldMute = this.areOthersMuted || this.remoteMuteStates.get(userId) === true;
+		if (shouldMute) {
+			track.enabled = false;
+			UIManager.updateMuteIndicator(userId, true);
+			if (UIManager.updateRemoteMuteButton) UIManager.updateRemoteMuteButton(userId, true);
+		}
+	}
+
+    /**
+     * Elimina el registro de un track de audio remoto
+     * @param {string} userId - El ID del usuario remoto
+     */
+	unregisterRemoteAudioTrack(userId) {
+		this.remoteAudioTracks.delete(userId);
+		this.remoteMuteStates.delete(userId);
+	}
 }

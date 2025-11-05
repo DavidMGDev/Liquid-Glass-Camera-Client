@@ -1,26 +1,54 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
-    <style>
-        #videoGrid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-            gap: 1rem;
-        }
-
-        video {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-    </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liquid Glass Video Conference</title>
+    <link rel="stylesheet" href="styles.css">
 </head>
 
 <body>
-    <div id="videoGrid">
-        <video id="localVideo" autoplay playsinline muted></video>
+    <div class="app-container">
+        <!-- Video Grid Container -->
+        <div id="videoGrid" class="video-grid">
+            <div class="video-wrapper local-video" data-user-id="local">
+                <video id="localVideo" autoplay playsinline muted></video>
+                <div class="video-overlay">
+                    <span class="user-label">You</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="toolbar glass-panel">
+            <div class="toolbar-group">
+                <button id="muteSelfBtn" class="toolbar-btn glass-btn" title="Mute/Unmute Microphone">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                        <line x1="12" y1="19" x2="12" y2="23"></line>
+                        <line x1="8" y1="23" x2="16" y2="23"></line>
+                    </svg>
+                    <span class="btn-label">Mute</span>
+                </button>
+            </div>
+
+            <div class="toolbar-group">
+                <button id="muteOthersBtn" class="toolbar-btn glass-btn" title="Mute/Unmute All Others">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                        <line x1="12" y1="19" x2="12" y2="23"></line>
+                        <line x1="8" y1="23" x2="16" y2="23"></line>
+                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                    </svg>
+                    <span class="btn-label">Mute Others</span>
+                </button>
+            </div>
+        </div>
     </div>
+
     <script type="module" src="script.js"></script>
 </body>
 

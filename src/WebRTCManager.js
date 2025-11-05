@@ -3,10 +3,11 @@
  * Su responsabilidad es manejar el protocolo de señalización de WebRTC.
  */
 export class WebRTCManager {
-    constructor(peerManager, uiManager, webSocketManager) {
+    constructor(peerManager, uiManager, webSocketManager, appInstance = null) {
         this.peerManager = peerManager;
         this.uiManager = uiManager;
         this.wsManager = webSocketManager;
+        this.appInstance = appInstance; // Reference to VideoConferenceApp for audio control
         this.iceCandidateQueue = new Map();
         this.myUserId = null;
         this.localStream = null;
@@ -158,6 +159,11 @@ export class WebRTCManager {
      * Limpia los recursos asociados a un usuario que se ha desconectado.
      */
     handleUserLeft(userId) {
+        // Eliminar registro de audio track
+        if (this.appInstance) {
+            this.appInstance.unregisterRemoteAudioTrack(userId);
+        }
+        
         this.peerManager.removePeerConnection(userId);
         this.iceCandidateQueue.delete(userId);
         this.uiManager.removeVideoElement(userId);
@@ -180,6 +186,16 @@ export class WebRTCManager {
                 // Forzar la reproducción para asegurar que el video comience.
                 videoElement.play().catch(e => {
                     console.error(`Error al intentar reproducir el video de ${userId}:`, e);
+                });
+            }
+            
+            // Registrar tracks de audio para control de mute (incluso si el stream ya existe)
+            if (this.appInstance && event.track && event.track.kind === 'audio') {
+                this.appInstance.registerRemoteAudioTrack(userId, event.track);
+            } else if (this.appInstance && event.streams[0]) {
+                // También registrar todos los tracks de audio del stream
+                event.streams[0].getAudioTracks().forEach(track => {
+                    this.appInstance.registerRemoteAudioTrack(userId, track);
                 });
             }
         };
